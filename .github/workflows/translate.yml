@@ -5,6 +5,10 @@ on:
       languages:
         description: Target language codes or all
         default: ar
+      rebuild:
+        description: Regenerate unchanged descriptions
+        type: boolean
+        default: false
   schedule:
     - cron: '23 1,13 * * *'
 concurrency:
@@ -20,6 +24,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - name: Translate changed descriptions
         env:
+          REBUILD: ${{ inputs.rebuild || 'false' }}
           TARGETS: ${{ inputs.languages || 'all' }}
         run: python3 -u translate.py
       - name: Publish translations

@@ -1,5 +1,5 @@
 """Build content-addressed translations from the public storefront only."""
-import hashlib, json, os, re, subprocess, time, urllib.request
+import html, hashlib, json, os, re, subprocess, time, urllib.request
 from pathlib import Path
 IMAGE='libretranslate/libretranslate@sha256:c8c79a3cb672ca300b0b34f2091c3ccf8027676305abd0f2a357d595e7e78bba'
 CODES='ar fr de es it pt tr ur hi bn fa ru id ms vi th zh-Hans ja ko nl pl uk tl sw he el sv ro'.split()
@@ -22,6 +22,7 @@ def descriptions():
 def translate(lang,items):
     path=Path('data',lang+'.json')
     old=json.loads(path.read_text()) if path.exists() else {}
+    if os.environ.get('REBUILD')=='true': old={}
     data={k:old[k] for k in items if k in old}
     missing=[k for k in items if k not in data]
     print(lang,len(missing),'new descriptions')
@@ -37,10 +38,26 @@ def translate(lang,items):
             else:
                 docker('logs','--tail','20','lt')
                 raise RuntimeError('Model not ready')
+            memory={}
             for k in missing:
-                out=request('http://127.0.0.1:5000/translate',dict(source='en',target=lang,q=items[k],format='text'))['translatedText']
-                if not isinstance(out,str) or not out.strip(): raise ValueError('empty result')
-                data[k]=out
+                segments=[]
+                for line in items[k].splitlines():
+                    line=html.unescape(line).strip()
+                    if not line: continue
+                    # Keep emoji and bullets out of the model input.
+                    prefix=re.match(r'^[^\w(\[]*',line).group()
+                    text=line[len(prefix):].strip()
+                    if not text: continue
+                    segments.append((prefix,text))
+                unique=list(dict.fromkeys(t for _,t in segments if t not in memory))
+                for start in range(0,len(unique),12):
+                    batch=unique[start:start+12]
+                    out=request('http://127.0.0.1:5000/translate',dict(source='en',target=lang,q=batch,format='text'))['translatedText']
+                    if not isinstance(out,list) or len(out)!=len(batch): raise ValueError('Invalid response')
+                    for original,value in zip(batch,out):
+                        memory[original]=value.strip() or original
+                data[k]='\n'.join(prefix+memory[text] for prefix,text in segments)
+                if not data[k]: raise ValueError('Empty result')
         finally:
             docker('rm','-f','lt')
     if data!=old:
