@@ -61,4 +61,6 @@ if __name__=='__main__':
             print(code,error)
             failed.append(code)
             if len(failed)>=3: break
+    available=[code for code in CODES if Path('data',code+'.json').exists()]
+    Path('data/languages.json').write_text(json.dumps(available)+'\n')
     if failed: raise SystemExit('Failed: '+','.join(failed))
