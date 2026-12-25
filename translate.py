@@ -4,7 +4,7 @@ from pathlib import Path
 IMAGE='libretranslate/libretranslate@sha256:c8c79a3cb672ca300b0b34f2091c3ccf8027676305abd0f2a357d595e7e78bba'
 CODES='ar fr de es it pt tr ur hi bn fa ru id ms vi th zh-Hans ja ko nl pl uk tl sw he el sv ro'.split()
 def request(url,body=None):
-    req=urllib.request.Request(url,data=json.dumps(body).encode() if body else None,headers={'Content-Type':'application/json'})
+    req=urllib.request.Request(url,data=json.dumps(body).encode() if body else None,headers={'User-Agent':'E2-Translation-Batch/1.0 (+https://github.com/saifoojoestar/e2-description-translations)','Content-Type':'application/json'})
     with urllib.request.urlopen(req,timeout=90) as r:
         return json.load(r)
 
