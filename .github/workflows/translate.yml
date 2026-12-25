@@ -1,0 +1,32 @@
+name: Refresh descriptions
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: Target language codes or all
+        default: ar
+  schedule:
+    - cron: '23 1,13 * * *'
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Translate changed descriptions
+        env:
+          TARGETS: ${{ inputs.languages || 'all' }}
+        run: python3 -u translate.py
+      - name: Publish translations
+        if: always()
+        run: |
+          test -d data || exit 0
+          git add data
+          git diff --cached --quiet && exit 0
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Refresh public translations"
+          git push
